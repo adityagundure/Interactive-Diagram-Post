@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Production AI Agent Architecture — Interactive Diagram</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background: radial-gradient(circle at 50% 0%, #15223b 0%, #0b101d 55%, #070b14 100%);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    /* Subtle architectural dot grid */
+    .bg-grid {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* SVG Node & Edge Transitions */
+    .arch-node {
+      cursor: pointer;
+      transition: opacity 0.25s ease, filter 0.25s ease, transform 0.2s ease;
+    }
+    .arch-node:hover .node-border {
+      stroke-width: 2.5;
+    }
+    .arch-node.dimmed {
+      opacity: 0.22;
+      filter: saturate(0.4);
+    }
+    .arch-node.selected .node-border {
+      stroke-width: 3;
+      filter: drop-shadow(0 0 10px currentColor);
+    }
+    .arch-node.sim-active .node-border {
+      stroke-width: 3;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.9));
+    }
+
+    .arch-edge {
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    .arch-edge.dimmed {
+      opacity: 0.14;
+    }
+    .arch-edge.highlighted .edge-path {
+      stroke: #38bdf8;
+      stroke-width: 2.4;
+      filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.75));
+    }
+    .arch-edge.sim-active .edge-path {
+      stroke: #22d3ee;
+      stroke-width: 2.8;
+      stroke-dasharray: 6 4;
+      animation: dashFlow 0.7s linear infinite;
+      filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.9));
+    }
+    .arch-edge:hover .edge-path {
+      stroke: #7dd3fc;
+      stroke-width: 2.4;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    /* Security overlay animations */
+    .security-layer {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .security-layer.visible {
+      opacity: 1;
+    }
+
+    /* Custom scrollbar for panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.6);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.9);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-grid selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Navigation & Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b101d]/90 backdrop-blur-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.2)]">
+          <svg class="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-wider text-slate-100 uppercase">
+            Production AI Agent Architecture
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            Interactive Reference Blueprint &bull; Click any node or path to inspect &bull; Run live flow simulations
+          </p>
+        </div>
+      </div>
+
+      <!-- Top Action Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnSecurityToggle" type="button"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-emerald-500/60 hover:text-emerald-300 transition-all">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>Security Overlay</span>
+          <span id="securityStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+        </button>
+
+        <button id="btnResetView" type="button"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-700/80 hover:text-white transition-all">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Reset View
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-4">
+
+    <!-- Scenario Simulator Control Bar -->
+    <section class="rounded-2xl border border-slate-800/90 bg-slate-900/70 backdrop-blur-md p-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Flow Scenarios:</span>
+        <button data-scenario="full" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-cyan-500/50 bg-cyan-500/15 text-cyan-200 transition-all">
+          Full Agentic Request
+        </button>
+        <button data-scenario="auth" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/60 text-slate-300 hover:border-blue-500/50 hover:text-blue-200 transition-all">
+          Auth &amp; Zero Trust
+        </button>
+        <button data-scenario="rag" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/60 text-slate-300 hover:border-emerald-500/50 hover:text-emerald-200 transition-all">
+          RAG Context Retrieval
+        </button>
+        <button data-scenario="mcp" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/60 text-slate-300 hover:border-purple-500/50 hover:text-purple-200 transition-all">
+          MCP Tool Execution
+        </button>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-slate-950/80 border border-slate-800 rounded-xl p-1 gap-1">
+          <button id="btnStepBack" title="Step Backward" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z" />
+            </svg>
+          </button>
+          <button id="btnPlayPause" title="Play / Pause Simulation" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-all shadow-[0_0_12px_rgba(34,211,238,0.4)]">
+            <svg id="iconPlay" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="playPauseLabel">Simulate</span>
+          </button>
+          <button id="btnStepForward" title="Step Forward" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z" />
+            </svg>
+          </button>
+          <button id="btnSimReset" title="Reset Simulation" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+            </svg>
+          </button>
+        </div>
+        <span id="simStepCounter" class="text-xs font-mono text-slate-400 px-2 py-1 rounded-md bg-slate-950/70 border border-slate-800">
+          Step 0 / 12
+        </span>
+      </div>
+    </section>
+
+    <!-- Diagram + Side Inspector Layout -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- Interactive SVG Diagram Canvas -->
+      <div id="diagramContainer" class="xl:col-span-8 2xl:col-span-9 relative rounded-2xl border border-slate-800/90 bg-[#0b1120]/90 shadow-2xl overflow-hidden">
+        <!-- Ambient Radial Glows inside Canvas -->
+        <div class="pointer-events-none absolute -top-24 left-1/3 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+        <div class="pointer-events-none absolute top-1/3 right-12 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl"></div>
+
+        <!-- Hover Tooltip -->
+        <div id="hoverTooltip" class="pointer-events-none fixed z-50 hidden max-w-xs px-3 py-2 rounded-xl bg-slate-900/95 border border-slate-700 shadow-2xl backdrop-blur-md text-xs">
+          <div id="tooltipTitle" class="font-bold text-slate-100"></div>
+          <div id="tooltipDesc" class="text-slate-400 mt-0.5 leading-snug"></div>
+        </div>
+
+        <!-- Responsive SVG Diagram -->
+        <div class="w-full overflow-x-auto">
+          <svg id="archSvg" viewBox="0 0 1280 680" class="w-full h-auto min-w-[820px] select-none block" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Arrowhead Markers -->
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#cbd5e1" />
+              </marker>
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#22d3ee" />
+              </marker>
+
+              <!-- Card Gradients -->
+              <linearGradient id="grad-iam" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#172554" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="grad-agent" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#134e4a" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="grad-llm" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3b0764" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="grad-mcpc" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3b0764" stop-opacity="0.68" />
+                <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="grad-mcps" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#172554" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="grad-rag" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#14532d" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="grad-db-group-bg" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#172554" stop-opacity="0.65" />
+                <stop offset="50%" stop-color="#0f2942" stop-opacity="0.75" />
+                <stop offset="100%" stop-color="#064e3b" stop-opacity="0.65" />
+              </linearGradient>
+              <linearGradient id="grad-db-group-border" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#3b82f6" />
+                <stop offset="50%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+              <linearGradient id="grad-llm-border" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#a855f7" />
+                <stop offset="100%" stop-color="#60a5fa" />
+              </linearGradient>
+
+              <!-- Packet Glow Filter -->
+              <filter id="packet-glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- ========================================================= -->
+            <!-- SECURITY & IDENTITY TRUST BOUNDARIES OVERLAY (TOGGLEABLE) -->
+            <!-- ========================================================= -->
+            <g id="securityZones" class="security-layer">
+              <!-- Edge / Zero Trust Perimeter -->
+              <rect x="242" y="54" width="246" height="236" rx="16" fill="rgba(59,130,246,0.05)" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="6 5" />
+              <text x="254" y="46" fill="#60a5fa" font-size="11" font-weight="700" letter-spacing="0.06em">ZERO-TRUST EDGE PERIMETER</text>
+
+              <!-- Orchestration & Reasoning Core -->
+              <rect x="554" y="54" width="702" height="205" rx="16" fill="rgba(20,184,166,0.04)" stroke="#14b8a6" stroke-width="1.5" stroke-dasharray="6 5" />
+              <text x="566" y="46" fill="#2dd4bf" font-size="11" font-weight="700" letter-spacing="0.06em">AGENT ORCHESTRATION &amp; INFERENCE PLANE</text>
+
+              <!-- Tool & Context Mesh -->
+              <rect x="554" y="266" width="702" height="190" rx="16" fill="rgba(168,85,247,0.04)" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="6 5" />
+              <text x="566" y="472" fill="#c084fc" font-size="11" font-weight="700" letter-spacing="0.06em">SCOPED TOOL &amp; CONTEXT MESH</text>
+
+              <!-- Data & Identity Plane -->
+              <rect x="630" y="492" width="626" height="158" rx="16" fill="rgba(52,211,153,0.04)" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6 5" />
+              <text x="642" y="486" fill="#34d399" font-size="11" font-weight="700" letter-spacing="0.06em">DATA &amp; IDENTITY SOURCE OF TRUTH</text>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- EDGES / CONNECTIONS LAYER                                 -->
+            <!-- ========================================================= -->
+            <g id="edgesLayer">
+              <!-- 1. Client -> IAM -->
+              <g class="arch-edge" data-edge="e-client-iam">
+                <path id="path-e-client-iam" class="edge-path" d="M 168 152 L 260 152" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 168 152 L 260 152" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="214" y="140" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Authenticate</text>
+              </g>
+
+              <!-- 2. IAM -> AI Agent -->
+              <g class="arch-edge" data-edge="e-iam-agent">
+                <path id="path-e-iam-agent" class="edge-path" d="M 465 152 L 570 152" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 465 152 L 570 152" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="518" y="140" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Authenticate</text>
+              </g>
+
+              <!-- 3. IAM <-> Databases/AD (Authenticate - outer left) -->
+              <g class="arch-edge" data-edge="e-iam-ad-auth">
+                <path id="path-e-iam-ad-auth" class="edge-path" d="M 355 275 L 355 586 Q 355 596 365 596 L 640 596" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-start="url(#arrow-default)" marker-end="url(#arrow-default)" />
+                <path d="M 355 275 L 355 586 Q 355 596 365 596 L 640 596" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="342" y="420" text-anchor="end" fill="#e2e8f0" font-size="13" font-weight="500">Authenticate</text>
+              </g>
+
+              <!-- 4. IAM <-> Databases/AD (Resource & Access Control - inner right) -->
+              <g class="arch-edge" data-edge="e-iam-ad-access">
+                <path id="path-e-iam-ad-access" class="edge-path" d="M 378 275 L 378 564 Q 378 574 388 574 L 640 574" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-start="url(#arrow-default)" marker-end="url(#arrow-default)" />
+                <path d="M 378 275 L 378 564 Q 378 574 388 574 L 640 574" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="392" y="405" text-anchor="start" fill="#e2e8f0" font-size="13" font-weight="500">Resource &amp;</text>
+                <text x="392" y="422" text-anchor="start" fill="#e2e8f0" font-size="13" font-weight="500">Access Control</text>
+              </g>
+
+              <!-- 5. AI Agent -> LLM (Query) -->
+              <g class="arch-edge" data-edge="e-agent-llm-q">
+                <path id="path-e-agent-llm-q" class="edge-path" d="M 770 118 L 905 118" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 770 118 L 905 118" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="838" y="106" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Query</text>
+              </g>
+
+              <!-- 6. LLM -> AI Agent (Response) -->
+              <g class="arch-edge" data-edge="e-llm-agent-r">
+                <path id="path-e-llm-agent-r" class="edge-path" d="M 910 148 L 775 148" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 910 148 L 775 148" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="838" y="168" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Response</text>
+              </g>
+
+              <!-- 7. AI Agent -> RAG (Retrieve) -->
+              <g class="arch-edge" data-edge="e-agent-rag-ret">
+                <path id="path-e-agent-rag-ret" class="edge-path" d="M 770 208 L 1152 208 Q 1162 208 1162 218 L 1162 270" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 770 208 L 1152 208 Q 1162 208 1162 218 L 1162 270" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="935" y="198" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Retrieve</text>
+              </g>
+
+              <!-- 8. RAG -> AI Agent (Response) -->
+              <g class="arch-edge" data-edge="e-rag-agent-res">
+                <path id="path-e-rag-agent-res" class="edge-path" d="M 1134 275 L 1134 236 Q 1134 226 1124 226 L 775 226" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 1134 275 L 1134 236 Q 1134 226 1124 226 L 775 226" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="935" y="246" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Response</text>
+              </g>
+
+              <!-- 9. AI Agent -> MCP Client (Tool Call) -->
+              <g class="arch-edge" data-edge="e-agent-mcpc-call">
+                <path id="path-e-agent-mcpc-call" class="edge-path" d="M 656 245 L 656 310" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 656 245 L 656 310" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="644" y="284" text-anchor="end" fill="#e2e8f0" font-size="13" font-weight="500">Tool Call</text>
+              </g>
+
+              <!-- 10. MCP Client -> AI Agent (Response) -->
+              <g class="arch-edge" data-edge="e-mcpc-agent-res">
+                <path id="path-e-mcpc-agent-res" class="edge-path" d="M 686 315 L 686 250" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 686 315 L 686 250" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="698" y="284" text-anchor="start" fill="#e2e8f0" font-size="13" font-weight="500">Response</text>
+              </g>
+
+              <!-- 11. MCP Client -> MCP Server (Retrieve) -->
+              <g class="arch-edge" data-edge="e-mcpc-mcps-ret">
+                <path id="path-e-mcpc-mcps-ret" class="edge-path" d="M 770 364 L 850 364" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 770 364 L 850 364" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="812" y="352" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="500">Retrieve</text>
+              </g>
+
+              <!-- 12. MCP Server -> MCP Client (Query / Result) -->
+              <g class="arch-edge" data-edge="e-mcps-mcpc-q">
+                <path id="path-e-mcps-mcpc-q" class="edge-path" d="M 855 394 L 775 394" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 855 394 L 775 394" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="812" y="414" text-anchor="middle" fill="#e2e8f0" font-size="12.5" font-weight="500">Query / Result</text>
+              </g>
+
+              <!-- 13. MCP Server -> Production Databases -->
+              <g class="arch-edge" data-edge="e-mcps-proddb">
+                <path id="path-e-mcps-proddb" class="edge-path" d="M 946 440 L 946 500" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 946 440 L 946 500" fill="none" stroke="transparent" stroke-width="14" />
+              </g>
+
+              <!-- 14. RAG -> Vector Database (clean orthogonal routing) -->
+              <g class="arch-edge" data-edge="e-rag-vectordb">
+                <path id="path-e-rag-vectordb" class="edge-path" d="M 1134 440 L 1134 464 Q 1134 474 1124 474 L 758 474 Q 748 474 748 484 L 748 500" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 1134 440 L 1134 464 Q 1134 474 1124 474 L 758 474 Q 748 474 748 484 L 748 500" fill="none" stroke="transparent" stroke-width="14" />
+              </g>
+
+              <!-- 15. RAG -> Active Directory / IdP (Retrieve) -->
+              <g class="arch-edge" data-edge="e-rag-ad">
+                <path id="path-e-rag-ad" class="edge-path" d="M 1168 440 L 1168 500" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-default)" />
+                <path d="M 1168 440 L 1168 500" fill="none" stroke="transparent" stroke-width="14" />
+                <text x="1180" y="476" text-anchor="start" fill="#e2e8f0" font-size="13" font-weight="500">Retrieve</text>
+              </g>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- ARCHITECTURE NODES LAYER                                  -->
+            <!-- ========================================================= -->
+            <g id="nodesLayer">
+
+              <!-- 1. Client / User Interface -->
+              <g class="arch-node" data-node="client">
+                <rect class="node-border" x="34" y="102" width="132" height="145" rx="14" fill="rgba(30,41,59,0.35)" stroke="#475569" stroke-width="1.5" />
+                <!-- Laptop + Mobile Icon -->
+                <g transform="translate(68, 120)" stroke="#94a3b8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="6" width="44" height="30" rx="3" />
+                  <path d="M 18 42 L 34 42 M 26 36 L 26 42" />
+                  <rect x="38" y="16" width="18" height="28" rx="3" fill="#0f172a" stroke="#cbd5e1" />
+                  <line x1="45" y1="39" x2="49" y2="39" stroke="#cbd5e1" />
+                </g>
+                <text x="100" y="198" text-anchor="middle" fill="#f1f5f9" font-size="15.5" font-weight="600">Client / User</text>
+                <text x="100" y="218" text-anchor="middle" fill="#f1f5f9" font-size="15.5" font-weight="600">Interface</text>
+              </g>
+
+              <!-- 2. IAM & API Gateway -->
+              <g class="arch-node" data-node="iam">
+                <rect class="node-border" x="265" y="80" width="200" height="190" rx="12" fill="url(#grad-iam)" stroke="#3b82f6" stroke-width="1.8" />
+                <!-- Key & Shield Icon -->
+                <g transform="translate(332, 98)" stroke="#60a5fa" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <!-- Key -->
+                  <circle cx="18" cy="18" r="10" />
+                  <circle cx="18" cy="18" r="3" />
+                  <path d="M 18 28 L 18 52 L 24 52 M 18 42 L 23 42" />
+                  <!-- Shield -->
+                  <path d="M 46 22 L 59 27 L 59 38 C 59 46 53 51 46 54 C 39 51 33 46 33 38 L 33 27 Z" fill="#0f172a" stroke="#60a5fa" />
+                  <path d="M 42 38 L 45 41 L 51 34" stroke="#93c5fd" />
+                </g>
+                <text x="365" y="182" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="700">IAM &amp; API Gateway</text>
+                <text x="365" y="206" text-anchor="middle" fill="#cbd5e1" font-size="12.5">(Authentication,</text>
+                <text x="365" y="224" text-anchor="middle" fill="#cbd5e1" font-size="12.5">Authorization, Rate</text>
+                <text x="365" y="242" text-anchor="middle" fill="#cbd5e1" font-size="12.5">Limiting)</text>
+              </g>
+
+              <!-- 3. AI Agent -->
+              <g class="arch-node" data-node="agent">
+                <rect class="node-border" x="575" y="80" width="195" height="165" rx="12" fill="url(#grad-agent)" stroke="#14b8a6" stroke-width="1.8" />
+                <!-- Brain with Gear Icon -->
+                <g transform="translate(642, 96)" stroke="#2dd4bf" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <!-- Head profile -->
+                  <path d="M 22 48 L 22 40 C 12 37 8 28 11 18 C 14 9 23 5 33 7 C 43 9 48 16 48 25 L 52 31 L 47 33 L 46 41 C 46 44 43 46 39 46 L 36 46 L 36 50" />
+                  <!-- Gear inside -->
+                  <circle cx="29" cy="22" r="5" />
+                  <path d="M 29 14 L 29 16 M 29 28 L 29 30 M 21 22 L 23 22 M 35 22 L 37 22 M 23.5 16.5 L 25 18 M 33 26 L 34.5 27.5 M 34.5 16.5 L 33 18 M 25 26 L 23.5 27.5" />
+                </g>
+                <text x="672" y="176" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="700">AI Agent</text>
+                <text x="672" y="198" text-anchor="middle" fill="#cbd5e1" font-size="12.5">(Orchestration &amp;</text>
+                <text x="672" y="216" text-anchor="middle" fill="#cbd5e1" font-size="12.5">Reasoning)</text>
+              </g>
+
+              <!-- 4. LLM -->
+              <g class="arch-node" data-node="llm">
+                <rect class="node-border" x="910" y="80" width="330" height="105" rx="12" fill="url(#grad-llm)" stroke="url(#grad-llm-border)" stroke-width="1.8" />
+                <!-- Neural Swirl / Knot Icon -->
+                <g transform="translate(936, 104)" stroke="#c084fc" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="28" cy="28" r="10" />
+                  <ellipse cx="28" cy="28" rx="22" ry="9" transform="rotate(0 28 28)" />
+                  <ellipse cx="28" cy="28" rx="22" ry="9" transform="rotate(60 28 28)" />
+                  <ellipse cx="28" cy="28" rx="22" ry="9" transform="rotate(120 28 28)" />
+                </g>
+                <text x="1115" y="128" text-anchor="middle" fill="#f8fafc" font-size="19" font-weight="700">LLM</text>
+                <text x="1115" y="152" text-anchor="middle" fill="#e2e8f0" font-size="13">(Inference, Reasoning, Generation)</text>
+              </g>
+
+              <!-- 5. MCP Client -->
+              <g class="arch-node" data-node="mcp_client">
+                <rect class="node-border" x="575" y="315" width="195" height="125" rx="12" fill="url(#grad-mcpc)" stroke="#a855f7" stroke-width="1.8" />
+                <text x="672" y="354" text-anchor="middle" fill="#f8fafc" font-size="19" font-weight="800" letter-spacing="0.03em">MCP</text>
+                <text x="672" y="378" text-anchor="middle" fill="#e2e8f0" font-size="12.5">(Model Context</text>
+                <text x="672" y="396" text-anchor="middle" fill="#e2e8f0" font-size="12.5">Protocol) Client</text>
+                <text x="672" y="420" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="700">Client</text>
+              </g>
+
+              <!-- 6. MCP Server -->
+              <g class="arch-node" data-node="mcp_server">
+                <rect class="node-border" x="855" y="290" width="190" height="150" rx="12" fill="url(#grad-mcps)" stroke="#3b82f6" stroke-width="1.8" />
+                <!-- Server Stack Icon -->
+                <g transform="translate(922, 306)" stroke="#60a5fa" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="48" height="15" rx="3" />
+                  <circle cx="12" cy="11.5" r="1.5" fill="#60a5fa" />
+                  <line x1="20" y1="11.5" x2="44" y2="11.5" />
+                  <rect x="4" y="23" width="48" height="15" rx="3" />
+                  <circle cx="12" cy="30.5" r="1.5" fill="#60a5fa" />
+                  <line x1="20" y1="30.5" x2="44" y2="30.5" />
+                  <line x1="28" y1="38" x2="28" y2="46" />
+                  <line x1="16" y1="46" x2="40" y2="46" />
+                  <circle cx="28" cy="46" r="2.5" fill="#0f172a" />
+                </g>
+                <text x="950" y="382" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="700">MCP Server</text>
+                <text x="950" y="404" text-anchor="middle" fill="#cbd5e1" font-size="12.5">(Tools, Resources,</text>
+                <text x="950" y="422" text-anchor="middle" fill="#cbd5e1" font-size="12.5">Prompts)</text>
+              </g>
+
+              <!-- 7. RAG -->
+              <g class="arch-node" data-node="rag">
+                <rect class="node-border" x="1075" y="275" width="165" height="165" rx="12" fill="url(#grad-rag)" stroke="#22c55e" stroke-width="1.8" />
+                <!-- Stacked Document Icon -->
+                <g transform="translate(1134, 294)" stroke="#4ade80" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M 14 4 L 36 4 L 44 12 L 44 42 L 14 42 Z" opacity="0.55" />
+                  <path d="M 6 12 L 28 12 L 36 20 L 36 50 L 6 50 Z" fill="#0f172a" stroke="#4ade80" />
+                  <path d="M 28 12 L 28 20 L 36 20" />
+                  <line x1="12" y1="26" x2="30" y2="26" />
+                  <line x1="12" y1="33" x2="30" y2="33" />
+                  <line x1="12" y1="40" x2="24" y2="40" />
+                </g>
+                <text x="1158" y="376" text-anchor="middle" fill="#f8fafc" font-size="17" font-weight="700">RAG</text>
+                <text x="1158" y="398" text-anchor="middle" fill="#cbd5e1" font-size="12.5">(Context Retrieval &amp;</text>
+                <text x="1158" y="416" text-anchor="middle" fill="#cbd5e1" font-size="12.5">Search)</text>
+              </g>
+
+              <!-- 8. Databases / Active Directory Grouped Container -->
+              <g id="dbGroupContainer">
+                <rect x="645" y="505" width="595" height="135" rx="12" fill="url(#grad-db-group-bg)" stroke="url(#grad-db-group-border)" stroke-width="1.8" />
+                <text x="942" y="662" text-anchor="middle" fill="#e2e8f0" font-size="15.5" font-weight="700">Databases / Active Directory</text>
+
+                <!-- 8a. Vector Database -->
+                <g class="arch-node" data-node="vector_db">
+                  <rect class="node-border" x="658" y="516" width="176" height="112" rx="10" fill="rgba(15,23,42,0.45)" stroke="#3b82f6" stroke-width="1.2" stroke-opacity="0.55" />
+                  <!-- Single Cylinder Icon -->
+                  <g transform="translate(722, 526)" stroke="#60a5fa" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="24" cy="10" rx="18" ry="6.5" />
+                    <path d="M 6 10 L 6 40 C 6 43.6 14 46.5 24 46.5 C 34 46.5 42 43.6 42 40 L 42 10" />
+                    <path d="M 6 20 C 6 23.6 14 26.5 24 26.5 C 34 26.5 42 23.6 42 20" />
+                    <path d="M 6 30 C 6 33.6 14 36.5 24 36.5 C 34 36.5 42 33.6 42 30" />
+                  </g>
+                  <text x="746" y="606" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="600">Vector Database</text>
+                </g>
+
+                <!-- 8b. Production Databases (SQL/NoSQL) -->
+                <g class="arch-node" data-node="prod_db">
+                  <rect class="node-border" x="846" y="516" width="194" height="112" rx="10" fill="rgba(15,23,42,0.45)" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.55" />
+                  <!-- Dual Cylinders Icon -->
+                  <g transform="translate(914, 524)" stroke="#38bdf8" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="18" cy="10" rx="15" ry="5.5" />
+                    <path d="M 3 10 L 3 36 C 3 39 9.7 41.5 18 41.5 C 26.3 41.5 33 39 33 36 L 33 10" />
+                    <path d="M 3 19 C 3 22 9.7 24.5 18 24.5 C 26.3 24.5 33 22 33 19" />
+                    <path d="M 3 28 C 3 31 9.7 33.5 18 33.5 C 26.3 33.5 33 31 33 28" />
+                    <!-- Smaller front cylinder -->
+                    <ellipse cx="38" cy="24" rx="11" ry="4" fill="#0f172a" stroke="#7dd3fc" />
+                    <path d="M 27 24 L 27 44 C 27 46.2 31.9 48 38 48 C 44.1 48 49 46.2 49 44 L 49 24" fill="#0f172a" stroke="#7dd3fc" />
+                    <path d="M 27 31 C 27 33.2 31.9 35 38 35 C 44.1 35 49 33.2 49 31" stroke="#7dd3fc" />
+                    <path d="M 27 38 C 27 40.2 31.9 42 38 42 C 44.1 42 49 40.2 49 38" stroke="#7dd3fc" />
+                  </g>
+                  <text x="943" y="598" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="600">Production Databases</text>
+                  <text x="943" y="616" text-anchor="middle" fill="#cbd5e1" font-size="12.5">(SQL/NoSQL)</text>
+                </g>
+
+                <!-- 8c. Active Directory / Identity Provider -->
+                <g class="arch-node" data-node="active_dir">
+                  <rect class="node-border" x="1052" y="516" width="176" height="112" rx="10" fill="rgba(15,23,42,0.45)" stroke="#34d399" stroke-width="1.2" stroke-opacity="0.55" />
+                  <!-- Pyramid & Shield Icon -->
+                  <g transform="translate(1112, 524)" stroke="#34d399" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M 22 6 L 4 38 L 40 38 Z" />
+                    <line x1="22" y1="6" x2="22" y2="38" opacity="0.6" />
+                    <path d="M 36 22 L 48 26 L 48 36 C 48 42 43 46 36 49 C 29 46 24 42 24 36 L 24 26 Z" fill="#0f172a" stroke="#4ade80" />
+                    <circle cx="36" cy="34" r="2.2" fill="#4ade80" />
+                    <line x1="36" y1="36" x2="36" y2="41" stroke="#4ade80" />
+                  </g>
+                  <text x="1140" y="598" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="600">Active Directory /</text>
+                  <text x="1140" y="616" text-anchor="middle" fill="#cbd5e1" font-size="12.5">Identity Provider</text>
+                </g>
+              </g>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- SECURITY BADGES OVERLAY (TOGGLEABLE)                      -->
+            <!-- ========================================================= -->
+            <g id="securityBadges" class="security-layer">
+              <!-- IAM Badge -->
+              <g transform="translate(292, 68)">
+                <rect width="146" height="22" rx="11" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2" />
+                <text x="73" y="14.5" text-anchor="middle" fill="#dbeafe" font-size="10.5" font-weight="700">OIDC / Rate Limit</text>
+              </g>
+              <!-- Agent Badge -->
+              <g transform="translate(600, 68)">
+                <rect width="144" height="22" rx="11" fill="#115e59" stroke="#2dd4bf" stroke-width="1.2" />
+                <text x="72" y="14.5" text-anchor="middle" fill="#ccfbf1" font-size="10.5" font-weight="700">Prompt Guardrails</text>
+              </g>
+              <!-- LLM Badge -->
+              <g transform="translate(1015, 68)">
+                <rect width="136" height="22" rx="11" fill="#581c87" stroke="#c084fc" stroke-width="1.2" />
+                <text x="68" y="14.5" text-anchor="middle" fill="#f3e8ff" font-size="10.5" font-weight="700">Zero Data Retention</text>
+              </g>
+              <!-- MCP Server Badge -->
+              <g transform="translate(882, 278)">
+                <rect width="136" height="22" rx="11" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2" />
+                <text x="68" y="14.5" text-anchor="middle" fill="#dbeafe" font-size="10.5" font-weight="700">Scoped Tool Perms</text>
+              </g>
+              <!-- RAG Badge -->
+              <g transform="translate(1100, 263)">
+                <rect width="114" height="22" rx="11" fill="#14532d" stroke="#4ade80" stroke-width="1.2" />
+                <text x="57" y="14.5" text-anchor="middle" fill="#dcfce7" font-size="10.5" font-weight="700">ACL Filtering</text>
+              </g>
+              <!-- Active Directory Badge -->
+              <g transform="translate(1068, 504)">
+                <rect width="144" height="22" rx="11" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+                <text x="72" y="14.5" text-anchor="middle" fill="#d1fae5" font-size="10.5" font-weight="700">IdP Source of Truth</text>
+              </g>
+            </g>
+
+            <!-- ========================================================= -->
+            <!-- ANIMATED PACKET LAYER                                     -->
+            <!-- ========================================================= -->
+            <g id="packetLayer" style="pointer-events:none;">
+              <circle id="simPacketOuter" cx="-50" cy="-50" r="11" fill="rgba(34,211,238,0.28)" filter="url(#packet-glow)" opacity="0" />
+              <circle id="simPacketCore" cx="-50" cy="-50" r="5" fill="#67e8f9" stroke="#ffffff" stroke-width="1.5" opacity="0" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Right Side Inspector & Live Execution Trace Panel -->
+      <aside class="xl:col-span-4 2xl:col-span-3 flex flex-col gap-4">
+
+        <!-- Node / Edge Inspector Card -->
+        <div id="inspectorCard" class="rounded-2xl border border-slate-800/90 bg-slate-900/80 backdrop-blur-md p-4 shadow-xl">
+          <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <span id="inspectorBadge" class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                Architecture Overview
+              </span>
+              <h2 id="inspectorTitle" class="text-base font-bold text-slate-100 mt-1.5">
+                Select a Component
+              </h2>
+            </div>
+            <button id="btnClearSelection" class="hidden text-xs text-slate-400 hover:text-white px-2 py-1 rounded-md hover:bg-slate-800 transition-colors">
+              Clear
+            </button>
+          </div>
+
+          <div id="inspectorBody" class="mt-3 space-y-3.5 text-xs text-slate-300 leading-relaxed max-h-[340px] overflow-y-auto pr-1">
+            <p class="text-slate-400">
+              Click any node (including the 3 sub-databases) or connection arrow in the diagram to inspect its architectural role, protocols, security controls, and upstream/downstream dependencies.
+            </p>
+            <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1.5">
+              <div class="font-semibold text-slate-200">Quick Tips</div>
+              <ul class="list-disc list-inside text-slate-400 space-y-1">
+                <li>Click <span class="text-cyan-300 font-medium">Simulate</span> above to watch animated data packets traverse the architecture.</li>
+                <li>Toggle <span class="text-emerald-300 font-medium">Security Overlay</span> to view Zero-Trust boundaries and guardrails.</li>
+                <li>Hover over any component to highlight its direct network paths.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Execution Trace Log -->
+        <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 backdrop-blur-md p-4 shadow-xl flex flex-col">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+            <div class="flex items-center gap-2">
+              <span id="traceLiveDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200">Execution Trace Log</h3>
+            </div>
+            <span id="traceScenarioName" class="text-[11px] font-mono text-cyan-400">Full Agentic Request</span>
+          </div>
+
+          <div id="traceLogList" class="space-y-2 max-h-[260px] overflow-y-auto pr-1 font-mono text-[11px]">
+            <div class="text-slate-500 italic py-4 text-center font-sans text-xs">
+              Press "Simulate" or "Step Forward" to trace live requests &amp; payloads.
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. ARCHITECTURE METADATA (NODES & EDGES)
+       ========================================================================= */
+    const NODES = {
+      client: {
+        name: 'Client / User Interface',
+        category: 'Presentation Layer',
+        accent: 'slate',
+        summary: 'Web, mobile, or enterprise chat application where users submit natural-language prompts and view streaming agent responses.',
+        protocols: ['HTTPS / TLS 1.3', 'WebSockets / SSE', 'OAuth 2.0 PKCE', 'OIDC'],
+        security: [
+          'Short-lived OIDC access tokens stored in memory / HttpOnly cookies',
+          'Client-side input sanitization & session timeout enforcement',
+          'CSRF protection and strict Content Security Policy (CSP)'
+        ]
+      },
+      iam: {
+        name: 'IAM & API Gateway',
+        category: 'Edge Security & Routing',
+        accent: 'blue',
+        summary: 'Centralized zero-trust ingress point enforcing authentication, fine-grained authorization, token exchange, and rate limiting before requests reach the AI Agent.',
+        protocols: ['OAuth 2.0 / OIDC', 'JWT (RS256)', 'REST / gRPC', 'mTLS'],
+        security: [
+          'Zero-Trust JWT signature & audience verification on every request',
+          'Per-user & per-tenant token-bucket Rate Limiting & quota enforcement',
+          'Policy-based RBAC/ABAC evaluation against Active Directory / IdP'
+        ]
+      },
+      agent: {
+        name: 'AI Agent (Orchestration & Reasoning)',
+        category: 'Core Orchestrator',
+        accent: 'cyan',
+        summary: 'Stateful orchestration engine implementing ReAct / Plan-and-Execute loops. Coordinates context retrieval (RAG), LLM reasoning, and external tool calls (MCP).',
+        protocols: ['gRPC / REST', 'JSON-RPC 2.0', 'OpenTelemetry', 'Async Event Streams'],
+        security: [
+          'Input/Output Prompt Injection Guardrails & PII redaction',
+          'Propagates user identity context (On-Behalf-Of tokens) downstream',
+          'Strict iteration limits, cost budgets, and human-in-the-loop gates'
+        ]
+      },
+      llm: {
+        name: 'LLM (Inference, Reasoning, Generation)',
+        category: 'Foundation Model',
+        accent: 'purple',
+        summary: 'Large Language Model serving inference, multi-step reasoning, structured tool-call generation, and grounded final response synthesis.',
+        protocols: ['HTTPS / Streaming SSE', 'OpenAI-compatible / gRPC', 'JSON Schema (Structured Outputs)'],
+        security: [
+          'Zero Data Retention (ZDR) enterprise inference agreements',
+          'Private VPC endpoints / PrivateLink connectivity',
+          'System prompt isolation & output safety classifiers'
+        ]
+      },
+      mcp_client: {
+        name: 'MCP Client (Model Context Protocol)',
+        category: 'Protocol Adapter',
+        accent: 'purple',
+        summary: 'Embedded Model Context Protocol client inside the agent runtime that discovers tool schemas, manages sessions, and dispatches structured tool calls to MCP Servers.',
+        protocols: ['MCP (JSON-RPC 2.0)', 'Streamable HTTP / SSE', 'stdio (local)', 'OAuth 2.1'],
+        security: [
+          'Strict JSON Schema validation on all LLM-generated tool arguments',
+          'Scoped Just-In-Time (JIT) OAuth tokens per tool invocation',
+          'Allowlisted MCP server registry & payload size limits'
+        ]
+      },
+      mcp_server: {
+        name: 'MCP Server (Tools, Resources, Prompts)',
+        category: 'Tool Execution Plane',
+        accent: 'blue',
+        summary: 'Standardized capability server exposing enterprise APIs, database queries, resources, and reusable prompt templates to the AI Agent via MCP.',
+        protocols: ['MCP (JSON-RPC 2.0)', 'SQL / NoSQL Drivers', 'REST / GraphQL', 'mTLS'],
+        security: [
+          'Least-privilege parameterized queries (prevents SQL injection)',
+          'Per-tool authorization checks & read/write scope separation',
+          'Immutable audit logging of every tool call and returned record'
+        ]
+      },
+      rag: {
+        name: 'RAG (Context Retrieval & Search)',
+        category: 'Knowledge Retrieval',
+        accent: 'emerald',
+        summary: 'Retrieval-Augmented Generation pipeline performing query embedding, hybrid semantic + lexical search, reranking, and permission-aware context assembly.',
+        protocols: ['gRPC / REST', 'HNSW Vector Search', 'BM25 Hybrid Search', 'Embedding APIs'],
+        security: [
+          'Mandatory pre-filtering by user ACL groups (no unauthorized chunk leakage)',
+          'Document-level security metadata synced from Active Directory',
+          'Citation tracking and hallucination grounding checks'
+        ]
+      },
+      vector_db: {
+        name: 'Vector Database',
+        category: 'Data Plane — Embeddings',
+        accent: 'blue',
+        summary: 'High-dimensional vector store indexing document chunks, embeddings, and security ACL metadata for low-latency semantic similarity search.',
+        protocols: ['gRPC / HTTP2', 'HNSW / IVF-Flat', 'Metadata Filtering'],
+        security: [
+          'Namespace / tenant isolation and encryption at rest (AES-256)',
+          'Mandatory ACL metadata filter predicates on every similarity query',
+          'Private subnet access only via mTLS'
+        ]
+      },
+      prod_db: {
+        name: 'Production Databases (SQL/NoSQL)',
+        category: 'Data Plane — Operational',
+        accent: 'cyan',
+        summary: 'Core transactional and operational databases (PostgreSQL, MongoDB, DynamoDB, etc.) holding live business state queried via MCP Server tools.',
+        protocols: ['PostgreSQL / TDS / Wire Protocol', 'TLS 1.3', 'Read-Replica Pooling'],
+        security: [
+          'Dedicated read-only / scoped service accounts for AI tool access',
+          'Row-Level Security (RLS) & column masking for sensitive fields',
+          'Automated query timeouts and row-count limits'
+        ]
+      },
+      active_dir: {
+        name: 'Active Directory / Identity Provider',
+        category: 'Identity Plane — Source of Truth',
+        accent: 'emerald',
+        summary: 'Enterprise Identity Provider (Entra ID / Okta / LDAP) acting as the authoritative source for user identities, group memberships, and resource ACLs.',
+        protocols: ['OIDC / OAuth 2.0', 'SAML 2.0', 'LDAPS / SCIM 2.0'],
+        security: [
+          'MFA & Conditional Access policy enforcement',
+          'Real-time group membership & token revocation checks',
+          'Centralized audit trail for all identity & permission lookups'
+        ]
+      }
+    };
+
+    const EDGES = {
+      'e-client-iam': {
+        from: 'client', to: 'iam', label: 'Authenticate',
+        protocol: 'HTTPS / OIDC JWT',
+        summary: 'User submits prompt accompanied by a signed OIDC Bearer JWT to the API Gateway.'
+      },
+      'e-iam-agent': {
+        from: 'iam', to: 'agent', label: 'Authenticate',
+        protocol: 'mTLS / Verified JWT',
+        summary: 'Gateway forwards the authenticated, rate-limited request with verified user claims to the AI Agent.'
+      },
+      'e-iam-ad-auth': {
+        from: 'iam', to: 'active_dir', label: 'Authenticate', bidirectional: true,
+        protocol: 'OIDC / JWKS / LDAPS',
+        summary: 'Gateway validates user tokens, checks revocation status, and verifies identity with Active Directory / IdP.'
+      },
+      'e-iam-ad-access': {
+        from: 'iam', to: 'active_dir', label: 'Resource & Access Control', bidirectional: true,
+        protocol: 'RBAC / ABAC / SCIM',
+        summary: 'Fetches user group memberships and fine-grained resource access policies for authorization.'
+      },
+      'e-agent-llm-q': {
+        from: 'agent', to: 'llm', label: 'Query',
+        protocol: 'HTTPS / Streaming SSE',
+        summary: 'AI Agent sends system prompt, conversation history, RAG context, and available MCP tool schemas to the LLM.'
+      },
+      'e-llm-agent-r': {
+        from: 'llm', to: 'agent', label: 'Response',
+        protocol: 'Streaming SSE / JSON',
+        summary: 'LLM returns structured reasoning steps, a tool-call directive, or the final synthesized response.'
+      },
+      'e-agent-rag-ret': {
+        from: 'agent', to: 'rag', label: 'Retrieve',
+        protocol: 'gRPC / REST',
+        summary: 'AI Agent requests relevant enterprise knowledge chunks along with the user\'s security identity context.'
+      },
+      'e-rag-agent-res': {
+        from: 'rag', to: 'agent', label: 'Response',
+        protocol: 'gRPC / JSON',
+        summary: 'RAG returns top-K reranked, ACL-authorized document chunks with source citations.'
+      },
+      'e-agent-mcpc-call': {
+        from: 'agent', to: 'mcp_client', label: 'Tool Call',
+        protocol: 'Internal RPC / JSON',
+        summary: 'AI Agent delegates an LLM-requested tool invocation (name + validated arguments) to the MCP Client.'
+      },
+      'e-mcpc-agent-res': {
+        from: 'mcp_client', to: 'agent', label: 'Response',
+        protocol: 'Internal RPC / JSON',
+        summary: 'MCP Client returns the structured tool execution result back to the AI Agent reasoning loop.'
+      },
+      'e-mcpc-mcps-ret': {
+        from: 'mcp_client', to: 'mcp_server', label: 'Retrieve',
+        protocol: 'MCP (JSON-RPC 2.0 / SSE)',
+        summary: 'MCP Client sends tools/call or resources/read JSON-RPC request with scoped JIT credentials.'
+      },
+      'e-mcps-mcpc-q': {
+        from: 'mcp_server', to: 'mcp_client', label: 'Query / Result',
+        protocol: 'MCP (JSON-RPC 2.0)',
+        summary: 'MCP Server streams back the structured JSON tool result or resource payload.'
+      },
+      'e-mcps-proddb': {
+        from: 'mcp_server', to: 'prod_db', label: 'Parameterized Query',
+        protocol: 'TLS SQL / NoSQL',
+        summary: 'MCP Server executes a scoped, read-only or policy-approved query against Production Databases.'
+      },
+      'e-rag-vectordb': {
+        from: 'rag', to: 'vector_db', label: 'Vector Search',
+        protocol: 'gRPC / HNSW',
+        summary: 'RAG executes an ACL-filtered approximate nearest neighbor (ANN) vector search.'
+      },
+      'e-rag-ad': {
+        from: 'rag', to: 'active_dir', label: 'Retrieve',
+        protocol: 'LDAPS / Graph API',
+        summary: 'RAG resolves the user\'s current security groups to enforce document-level ACL filtering.'
+      }
+    };
+
+    /* =========================================================================
+       2. SIMULATION SCENARIOS
+       ========================================================================= */
+    const SCENARIOS = {
+      full: {
+        name: 'Full Agentic Request',
+        steps: [
+          { edge: 'e-client-iam', reverse: false, from: 'Client UI', to: 'IAM & API Gateway', protocol: 'HTTPS / OIDC', payload: 'POST /v1/agent/chat { prompt: "Summarize Q4 orders for Acme Corp", jwt: "eyJhbG..." }' },
+          { edge: 'e-iam-ad-auth', reverse: false, from: 'IAM & API Gateway', to: 'Active Directory', protocol: 'OIDC / JWKS', payload: 'verify_jwt(sub="user_42") -> VALID (groups: ["eng", "sales-read"])' },
+          { edge: 'e-iam-agent', reverse: false, from: 'IAM & API Gateway', to: 'AI Agent', protocol: 'mTLS / gRPC', payload: 'dispatch_prompt(user="user_42", rate_limit="42/100rpm", trace_id="tr_9a8f")' },
+          { edge: 'e-agent-rag-ret', reverse: false, from: 'AI Agent', to: 'RAG', protocol: 'gRPC', payload: 'rag.retrieve(query="Acme Corp Q4 account notes", user_id="user_42")' },
+          { edge: 'e-rag-ad', reverse: false, from: 'RAG', to: 'Active Directory', protocol: 'Graph API', payload: 'resolve_acls(user_id="user_42") -> acl_groups=["eng", "sales-read"]' },
+          { edge: 'e-rag-vectordb', reverse: false, from: 'RAG', to: 'Vector Database', protocol: 'HNSW / gRPC', payload: 'vector.query(top_k=5, filter={acl: {$in: ["eng", "sales-read"]}}) -> 5 chunks' },
+          { edge: 'e-rag-agent-res', reverse: false, from: 'RAG', to: 'AI Agent', protocol: 'gRPC', payload: 'context_chunks(count=5, top_score=0.91, citations=["doc_881", "doc_904"])' },
+          { edge: 'e-agent-llm-q', reverse: false, from: 'AI Agent', to: 'LLM', protocol: 'Streaming SSE', payload: 'llm.chat(context=5_chunks, tools=["get_order_status"])' },
+          { edge: 'e-llm-agent-r', reverse: false, from: 'LLM', to: 'AI Agent', protocol: 'JSON Tool Call', payload: 'tool_call: get_order_status(account="Acme Corp", quarter="Q4")' },
+          { edge: 'e-agent-mcpc-call', reverse: false, from: 'AI Agent', to: 'MCP Client', protocol: 'Internal RPC', payload: 'mcp.invoke("get_order_status", { account: "Acme Corp", quarter: "Q4" })' },
+          { edge: 'e-mcpc-mcps-ret', reverse: false, from: 'MCP Client', to: 'MCP Server', protocol: 'JSON-RPC 2.0', payload: 'method: "tools/call", params: { name: "get_order_status" }, scope: "orders:read"' },
+          { edge: 'e-mcps-proddb', reverse: false, from: 'MCP Server', to: 'Production DB', protocol: 'TLS SQL', payload: 'SELECT id, total, status FROM orders WHERE account=$1 AND qtr=$2 -> 14 rows' }
+        ]
+      },
+      auth: {
+        name: 'Auth & Zero Trust',
+        steps: [
+          { edge: 'e-client-iam', reverse: false, from: 'Client UI', to: 'IAM & API Gateway', protocol: 'HTTPS / OIDC', payload: 'Authorization: Bearer eyJhbGciOiJSUzI1NiIs... (PKCE session)' },
+          { edge: 'e-iam-ad-auth', reverse: false, from: 'IAM & API Gateway', to: 'Active Directory', protocol: 'OIDC / LDAPS', payload: 'introspect_token(sub="user_42") -> active: true, mfa: verified' },
+          { edge: 'e-iam-ad-access', reverse: false, from: 'IAM & API Gateway', to: 'Active Directory', protocol: 'RBAC / ABAC', payload: 'eval_policy(resource="agent:invoke") -> ALLOW (tier="enterprise")' },
+          { edge: 'e-iam-agent', reverse: false, from: 'IAM & API Gateway', to: 'AI Agent', protocol: 'mTLS / OBO JWT', payload: 'X-Verified-User: user_42 | RateLimit-Remaining: 98 | Forwarded' }
+        ]
+      },
+      rag: {
+        name: 'RAG Context Retrieval',
+        steps: [
+          { edge: 'e-agent-rag-ret', reverse: false, from: 'AI Agent', to: 'RAG', protocol: 'gRPC', payload: 'retrieve(query="Enterprise SLA uptime guarantees", sub="user_42")' },
+          { edge: 'e-rag-ad', reverse: false, from: 'RAG', to: 'Active Directory', protocol: 'LDAPS / Graph', payload: 'get_effective_groups("user_42") -> ["eng", "legal-public"]' },
+          { edge: 'e-rag-vectordb', reverse: false, from: 'RAG', to: 'Vector Database', protocol: 'HNSW / gRPC', payload: 'search(vec=[0.021, -0.14...], top_k=5, acl_filter=["eng", "legal-public"])' },
+          { edge: 'e-rag-agent-res', reverse: false, from: 'RAG', to: 'AI Agent', protocol: 'gRPC / JSON', payload: 'returned 5 grounded chunks (rerank_score >= 0.86, 0 unauthorized filtered)' },
+          { edge: 'e-agent-llm-q', reverse: false, from: 'AI Agent', to: 'LLM', protocol: 'Streaming SSE', payload: 'generate_grounded_answer(context_tokens=1840, citation_mode="strict")' }
+        ]
+      },
+      mcp: {
+        name: 'MCP Tool Execution',
+        steps: [
+          { edge: 'e-agent-mcpc-call', reverse: false, from: 'AI Agent', to: 'MCP Client', protocol: 'Internal RPC', payload: 'dispatch_tool("query_inventory", { sku: "GPU-H200", region: "us-east" })' },
+          { edge: 'e-mcpc-mcps-ret', reverse: false, from: 'MCP Client', to: 'MCP Server', protocol: 'JSON-RPC 2.0', payload: '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"query_inventory"}}' },
+          { edge: 'e-mcps-proddb', reverse: false, from: 'MCP Server', to: 'Production DB', protocol: 'TLS PostgreSQL', payload: 'SELECT stock_qty, warehouse FROM inventory WHERE sku = $1 LIMIT 10' },
+          { edge: 'e-mcps-mcpc-q', reverse: false, from: 'MCP Server', to: 'MCP Client', protocol: 'JSON-RPC 2.0', payload: '{"result":{"content":[{"type":"text","text":"stock_qty: 128, status: IN_STOCK"}]}}' },
+          { edge: 'e-mcpc-agent-res', reverse: false, from: 'MCP Client', to: 'AI Agent', protocol: 'Internal RPC', payload: 'tool_result(status="ok", latency_ms=44) -> resume reasoning loop' }
+        ]
+      }
+    };
+
+    /* =========================================================================
+       3. STATE & DOM REFERENCES
+       ========================================================================= */
+    const state = {
+      selectedNode: null,
+      selectedEdge: null,
+      securityOverlay: false,
+      scenarioKey: 'full',
+      simStepIndex: -1,
+      simPlaying: false,
+      simTimer: null,
+      animFrameId: null
+    };
+
+    const nodeEls = document.querySelectorAll('.arch-node');
+    const edgeEls = document.querySelectorAll('.arch-edge');
+    const securityZones = document.getElementById('securityZones');
+    const securityBadges = document.getElementById('securityBadges');
+    const securityStatusDot = document.getElementById('securityStatusDot');
+    const btnSecurityToggle = document.getElementById('btnSecurityToggle');
+    const btnResetView = document.getElementById('btnResetView');
+
+    const inspectorBadge = document.getElementById('inspectorBadge');
+    const inspectorTitle = document.getElementById('inspectorTitle');
+    const inspectorBody = document.getElementById('inspectorBody');
+    const btnClearSelection = document.getElementById('btnClearSelection');
+
+    const hoverTooltip = document.getElementById('hoverTooltip');
+    const tooltipTitle = document.getElementById('tooltipTitle');
+    const tooltipDesc = document.getElementById('tooltipDesc');
+
+    const simPacketOuter = document.getElementById('simPacketOuter');
+    const simPacketCore = document.getElementById('simPacketCore');
+    const simStepCounter = document.getElementById('simStepCounter');
+    const traceLogList = document.getElementById('traceLogList');
+    const traceScenarioName = document.getElementById('traceScenarioName');
+    const traceLiveDot = document.getElementById('traceLiveDot');
+
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const iconPause = document.getElementById('iconPause');
+    const playPauseLabel = document.getElementById('playPauseLabel');
+    const btnStepBack = document.getElementById('btnStepBack');
+    const btnStepForward = document.getElementById('btnStepForward');
+    const btnSimReset = document.getElementById('btnSimReset');
+    const scenarioBtns = document.querySelectorAll('.scenario-btn');
+
+    /* =========================================================================
+       4. HIGHLIGHTING & INSPECTOR LOGIC
+       ========================================================================= */
+    function getConnectedEdges(nodeId) {
+      return Object.entries(EDGES)
+        .filter(([, e]) => e.from === nodeId || e.to === nodeId)
+        .map(([id, e]) => ({ id, ...e }));
+    }
+
+    function applyVisualHighlights(focusNodeId = null, focusEdgeId = null) {
+      // If simulation is actively running a step, let simulation control highlights unless user clicked something
+      if (!focusNodeId && !focusEdgeId) {
+        nodeEls.forEach(el => el.classList.remove('dimmed', 'selected'));
+        edgeEls.forEach(el => {
+          el.classList.remove('dimmed', 'highlighted');
+          const p = el.querySelector('.edge-path');
+          if (p && !el.classList.contains('sim-active')) {
+            p.setAttribute('marker-end', 'url(#arrow-default)');
+            if (p.hasAttribute('marker-start')) p.setAttribute('marker-start', 'url(#arrow-default)');
+          }
+        });
+        return;
+      }
+
+      if (focusNodeId) {
+        const connectedEdges = getConnectedEdges(focusNodeId);
+        const connectedEdgeIds = new Set(connectedEdges.map(e => e.id));
+        const connectedNodeIds = new Set([focusNodeId]);
+        connectedEdges.forEach(e => {
+          connectedNodeIds.add(e.from);
+          connectedNodeIds.add(e.to);
+        });
+
+        nodeEls.forEach(el => {
+          const id = el.dataset.node;
+          el.classList.toggle('selected', id === focusNodeId);
+          el.classList.toggle('dimmed', !connectedNodeIds.has(id));
+        });
+
+        edgeEls.forEach(el => {
+          const id = el.dataset.edge;
+          const isConn = connectedEdgeIds.has(id);
+          el.classList.toggle('highlighted', isConn);
+          el.classList.toggle('dimmed', !isConn);
+          const p = el.querySelector('.edge-path');
+          if (p) {
+            p.setAttribute('marker-end', isConn ? 'url(#arrow-active)' : 'url(#arrow-default)');
+            if (p.hasAttribute('marker-start')) {
+              p.setAttribute('marker-start', isConn ? 'url(#arrow-active)' : 'url(#arrow-default)');
+            }
+          }
+        });
+      } else if (focusEdgeId) {
+        const edge = EDGES[focusEdgeId];
+        if (!edge) return;
+        nodeEls.forEach(el => {
+          const id = el.dataset.node;
+          const isEndpoint = id === edge.from || id === edge.to;
+          el.classList.remove('selected');
+          el.classList.toggle('dimmed', !isEndpoint);
+        });
+        edgeEls.forEach(el => {
+          const isTarget = el.dataset.edge === focusEdgeId;
+          el.classList.toggle('highlighted', isTarget);
+          el.classList.toggle('dimmed', !isTarget);
+          const p = el.querySelector('.edge-path');
+          if (p) {
+            p.setAttribute('marker-end', isTarget ? 'url(#arrow-active)' : 'url(#arrow-default)');
+          }
+        });
+      }
+    }
+
+    function renderNodeInspector(nodeId) {
+      const node = NODES[nodeId];
+      if (!node) return;
+
+      const connected = getConnectedEdges(nodeId);
+      inspectorBadge.textContent = node.category;
+      inspectorTitle.textContent = node.name;
+      btnClearSelection.classList.remove('hidden');
+
+      const protocolsHtml = node.protocols
+        .map(p => `<span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-cyan-300 font-mono text-[10.5px]">${p}</span>`)
+        .join('');
+
+      const securityHtml = node.security
+        .map(s => `<li class="flex items-start gap-2"><span class="text-emerald-400 mt-0.5">&#10003;</span><span>${s}</span></li>`)
+        .join('');
+
+      const flowsHtml = connected
+        .map(e => {
+          const isOut = e.from === nodeId;
+          const otherId = isOut ? e.to : e.from;
+          const otherName = NODES[otherId]?.name || otherId;
+          const dirBadge = e.bidirectional
+            ? '<span class="text-amber-300 font-mono">&harr;</span>'
+            : isOut
+              ? '<span class="text-cyan-400 font-mono">&rarr;</span>'
+              : '<span class="text-purple-400 font-mono">&larr;</span>';
+          return `
+            <button data-jump-node="${otherId}" class="w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-cyan-500/50 transition-colors">
+              <span class="truncate">${dirBadge} <span class="text-slate-200 font-medium">${otherName}</span></span>
+              <span class="text-[10px] text-slate-400 font-mono shrink-0">${e.label}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      inspectorBody.innerHTML = `
+        <p class="text-slate-300">${node.summary}</p>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Protocols &amp; Technologies</div>
+          <div class="flex flex-wrap gap-1.5">${protocolsHtml}</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Security &amp; Identity Controls</div>
+          <ul class="space-y-1.5 text-slate-300">${securityHtml}</ul>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Connected Flows (${connected.length})</div>
+          <div class="space-y-1.5">${flowsHtml}</div>
+        </div>
+      `;
+
+      inspectorBody.querySelectorAll('[data-jump-node]').forEach(btn => {
+        btn.addEventListener('click', () => selectNode(btn.dataset.jumpNode));
+      });
+    }
+
+    function renderEdgeInspector(edgeId) {
+      const edge = EDGES[edgeId];
+      if (!edge) return;
+      const fromName = NODES[edge.from]?.name || edge.from;
+      const toName = NODES[edge.to]?.name || edge.to;
+
+      inspectorBadge.textContent = 'Connection Flow';
+      inspectorTitle.textContent = `${edge.label}`;
+      btnClearSelection.classList.remove('hidden');
+
+      inspectorBody.innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-semibold text-cyan-300">${fromName}</span>
+          <span class="font-mono text-slate-400">${edge.bidirectional ? '&harr;' : '&rarr;'}</span>
+          <span class="font-semibold text-emerald-300">${toName}</span>
+        </div>
+        <p class="text-slate-300">${edge.summary}</p>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Transport / Protocol</div>
+          <span class="inline-block px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-cyan-300 font-mono text-[11px]">${edge.protocol}</span>
+        </div>
+      `;
+    }
+
+    function selectNode(nodeId) {
+      state.selectedNode = nodeId;
+      state.selectedEdge = null;
+      applyVisualHighlights(nodeId, null);
+      renderNodeInspector(nodeId);
+    }
+
+    function selectEdge(edgeId) {
+      state.selectedEdge = edgeId;
+      state.selectedNode = null;
+      applyVisualHighlights(null, edgeId);
+      renderEdgeInspector(edgeId);
+    }
+
+    function clearSelection() {
+      state.selectedNode = null;
+      state.selectedEdge = null;
+      applyVisualHighlights(null, null);
+      btnClearSelection.classList.add('hidden');
+      inspectorBadge.textContent = 'Architecture Overview';
+      inspectorTitle.textContent = 'Select a Component';
+      inspectorBody.innerHTML = `
+        <p class="text-slate-400">
+          Click any node (including the 3 sub-databases) or connection arrow in the diagram to inspect its architectural role, protocols, security controls, and upstream/downstream dependencies.
+        </p>
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1.5">
+          <div class="font-semibold text-slate-200">Quick Tips</div>
+          <ul class="list-disc list-inside text-slate-400 space-y-1">
+            <li>Click <span class="text-cyan-300 font-medium">Simulate</span> above to watch animated data packets traverse the architecture.</li>
+            <li>Toggle <span class="text-emerald-300 font-medium">Security Overlay</span> to view Zero-Trust boundaries and guardrails.</li>
+            <li>Hover over any component to highlight its direct network paths.</li>
+          </ul>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       5. NODE & EDGE EVENT LISTENERS + HOVER TOOLTIP
+       ========================================================================= */
+    nodeEls.forEach(el => {
+      const id = el.dataset.node;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectNode(id);
+      });
+      el.addEventListener('mouseenter', (e) => {
+        if (!state.selectedNode && !state.selectedEdge && !state.simPlaying) {
+          applyVisualHighlights(id, null);
+        }
+        const node = NODES[id];
+        if (node) {
+          tooltipTitle.textContent = node.name;
+          tooltipDesc.textContent = node.summary;
+          hoverTooltip.classList.remove('hidden');
+        }
+      });
+      el.addEventListener('mousemove', (e) => {
+        const pad = 16;
+        let x = e.clientX + pad;
+        let y = e.clientY + pad;
+        if (x + 280 > window.innerWidth) x = e.clientX - 290;
+        if (y + 100 > window.innerHeight) y = e.clientY - 100;
+        hoverTooltip.style.left = `${x}px`;
+        hoverTooltip.style.top = `${y}px`;
+      });
+      el.addEventListener('mouseleave', () => {
+        hoverTooltip.classList.add('hidden');
+        if (!state.selectedNode && !state.selectedEdge && !state.simPlaying) {
+          applyVisualHighlights(null, null);
+        }
+      });
+    });
+
+    edgeEls.forEach(el => {
+      const id = el.dataset.edge;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectEdge(id);
+      });
+    });
+
+    document.getElementById('archSvg').addEventListener('click', () => {
+      if (state.selectedNode || state.selectedEdge) {
+        clearSelection();
+      }
+    });
+
+    btnClearSelection.addEventListener('click', clearSelection);
+
+    /* =========================================================================
+       6. SECURITY OVERLAY TOGGLE
+       ========================================================================= */
+    function setSecurityOverlay(enabled) {
+      state.securityOverlay = enabled;
+      securityZones.classList.toggle('visible', enabled);
+      securityBadges.classList.toggle('visible', enabled);
+      securityStatusDot.className = enabled
+        ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+        : 'w-2 h-2 rounded-full bg-slate-500';
+      btnSecurityToggle.classList.toggle('border-emerald-500/70', enabled);
+      btnSecurityToggle.classList.toggle('bg-emerald-500/15', enabled);
+      btnSecurityToggle.classList.toggle('text-emerald-200', enabled);
+    }
+
+    btnSecurityToggle.addEventListener('click', () => {
+      setSecurityOverlay(!state.securityOverlay);
+    });
+
+    /* =========================================================================
+       7. ANIMATED FLOW SIMULATOR
+       ========================================================================= */
+    function updateSimCounter() {
+      const total = SCENARIOS[state.scenarioKey].steps.length;
+      const current = Math.max(0, state.simStepIndex + 1);
+      simStepCounter.textContent = `Step ${current} / ${total}`;
+      traceScenarioName.textContent = SCENARIOS[state.scenarioKey].name;
+    }
+
+    function clearSimHighlights() {
+      nodeEls.forEach(el => el.classList.remove('sim-active'));
+      edgeEls.forEach(el => {
+        el.classList.remove('sim-active');
+        const p = el.querySelector('.edge-path');
+        if (p && !el.classList.contains('highlighted')) {
+          p.setAttribute('marker-end', 'url(#arrow-default)');
+        }
+      });
+      simPacketOuter.setAttribute('opacity', '0');
+      simPacketCore.setAttribute('opacity', '0');
+      if (state.animFrameId) {
+        cancelAnimationFrame(state.animFrameId);
+        state.animFrameId = null;
+      }
+    }
+
+    function animatePacketAlongPath(pathEl, reverse = false, duration = 1150) {
+      if (!pathEl) return;
+      if (state.animFrameId) cancelAnimationFrame(state.animFrameId);
+
+      const totalLength = pathEl.getTotalLength();
+      const startTime = performance.now();
+
+      simPacketOuter.setAttribute('opacity', '1');
+      simPacketCore.setAttribute('opacity', '1');
+
+      function frame(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Smooth ease-in-out
+        const eased = progress < 0.5
+          ? 2 * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+        const dist = reverse ? totalLength * (1 - eased) : totalLength * eased;
+        const pt = pathEl.getPointAtLength(dist);
+
+        simPacketOuter.setAttribute('cx', pt.x);
+        simPacketOuter.setAttribute('cy', pt.y);
+        simPacketCore.setAttribute('cx', pt.x);
+        simPacketCore.setAttribute('cy', pt.y);
+
+        if (progress < 1) {
+          state.animFrameId = requestAnimationFrame(frame);
+        }
+      }
+      state.animFrameId = requestAnimationFrame(frame);
+    }
+
+    function renderTraceLog() {
+      const steps = SCENARIOS[state.scenarioKey].steps;
+      if (state.simStepIndex < 0) {
+        traceLogList.innerHTML = `
+          <div class="text-slate-500 italic py-4 text-center font-sans text-xs">
+            Press "Simulate" or "Step Forward" to trace live requests &amp; payloads.
+          </div>
+        `;
+        return;
+      }
+
+      const visibleSteps = steps.slice(0, state.simStepIndex + 1);
+      traceLogList.innerHTML = visibleSteps
+        .map((s, idx) => {
+          const isCurrent = idx === state.simStepIndex;
+          return `
+            <div class="p-2.5 rounded-xl border transition-all ${
+              isCurrent
+                ? 'bg-cyan-950/50 border-cyan-500/60 shadow-[0_0_12px_rgba(34,211,238,0.12)]'
+                : 'bg-slate-950/60 border-slate-800/80 opacity-75'
+            }">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-bold ${isCurrent ? 'text-cyan-300' : 'text-slate-300'}">
+                  #${idx + 1} ${s.from} &rarr; ${s.to}
+                </span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-emerald-300 shrink-0">${s.protocol}</span>
+              </div>
+              <div class="text-slate-400 break-all leading-relaxed">${s.payload}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      traceLogList.scrollTop = traceLogList.scrollHeight;
+    }
+
+    function executeSimStep(index) {
+      const steps = SCENARIOS[state.scenarioKey].steps;
+      if (index < 0 || index >= steps.length) return;
+
+      state.simStepIndex = index;
+      clearSimHighlights();
+      updateSimCounter();
+      renderTraceLog();
+
+      const step = steps[index];
+      const edgeMeta = EDGES[step.edge];
+      const edgeGroup = document.querySelector(`.arch-edge[data-edge="${step.edge}"]`);
+      const pathEl = document.getElementById(`path-${step.edge}`);
+
+      if (edgeGroup) {
+        edgeGroup.classList.add('sim-active');
+        if (pathEl) pathEl.setAttribute('marker-end', 'url(#arrow-active)');
+      }
+
+      if (edgeMeta) {
+        const fromEl = document.querySelector(`.arch-node[data-node="${edgeMeta.from}"]`);
+        const toEl = document.querySelector(`.arch-node[data-node="${edgeMeta.to}"]`);
+        if (fromEl) fromEl.classList.add('sim-active');
+        if (toEl) toEl.classList.add('sim-active');
+      }
+
+      animatePacketAlongPath(pathEl, step.reverse, 1200);
+    }
+
+    function setPlayingUI(playing) {
+      state.simPlaying = playing;
+      iconPlay.classList.toggle('hidden', playing);
+      iconPause.classList.toggle('hidden', !playing);
+      playPauseLabel.textContent = playing ? 'Pause' : 'Simulate';
+      traceLiveDot.className = playing
+        ? 'w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#22d3ee]'
+        : 'w-2 h-2 rounded-full bg-slate-500';
+    }
+
+    function pauseSimulation() {
+      setPlayingUI(false);
+      if (state.simTimer) {
+        clearTimeout(state.simTimer);
+        state.simTimer = null;
+      }
+    }
+
+    function playSimulation() {
+      const steps = SCENARIOS[state.scenarioKey].steps;
+      if (state.simStepIndex >= steps.length - 1) {
+        state.simStepIndex = -1;
+      }
+      setPlayingUI(true);
+
+      function nextTick() {
+        if (!state.simPlaying) return;
+        const nextIdx = state.simStepIndex + 1;
+        if (nextIdx >= steps.length) {
+          pauseSimulation();
+          return;
+        }
+        executeSimStep(nextIdx);
+        state.simTimer = setTimeout(nextTick, 1650);
+      }
+      nextTick();
+    }
+
+    function resetSimulation() {
+      pauseSimulation();
+      state.simStepIndex = -1;
+      clearSimHighlights();
+      updateSimCounter();
+      renderTraceLog();
+    }
+
+    btnPlayPause.addEventListener('click', () => {
+      if (state.simPlaying) {
+        pauseSimulation();
+      } else {
+        playSimulation();
+      }
+    });
+
+    btnStepForward.addEventListener('click', () => {
+      pauseSimulation();
+      const steps = SCENARIOS[state.scenarioKey].steps;
+      const next = Math.min(state.simStepIndex + 1, steps.length - 1);
+      executeSimStep(next);
+    });
+
+    btnStepBack.addEventListener('click', () => {
+      pauseSimulation();
+      if (state.simStepIndex <= 0) {
+        resetSimulation();
+      } else {
+        executeSimStep(state.simStepIndex - 1);
+      }
+    });
+
+    btnSimReset.addEventListener('click', resetSimulation);
+
+    scenarioBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.scenarioKey = btn.dataset.scenario;
+        scenarioBtns.forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-cyan-500/50 bg-cyan-500/15 text-cyan-200 transition-all'
+            : 'scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-500 hover:text-white transition-all';
+        });
+        resetSimulation();
+      });
+    });
+
+    btnResetView.addEventListener('click', () => {
+      clearSelection();
+      resetSimulation();
+      setSecurityOverlay(false);
+    });
+
+    // Initialize UI counters
+    updateSimCounter();
+  </script>
+</body>
+</html>
